@@ -2,6 +2,8 @@
 
 **CloudWatchdog** is a production-quality, cost-first serverless SaaS platform that helps small businesses, startups, and agencies monitor websites, REST APIs, and SSL certificates, detect outages with deduplicated email alerts, publish status pages, and export PDF reliability reports.
 
+- **Live AWS Demo (`ap-south-1`):** https://o2kqlftk45.execute-api.ap-south-1.amazonaws.com
+
 ---
 
 ## Key Capabilities
