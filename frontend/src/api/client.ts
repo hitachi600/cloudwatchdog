@@ -13,6 +13,11 @@ export function setStoredToken(token: string | null): void {
   }
 }
 
+let tokenRefresher: (() => Promise<string | null>) | null = null;
+export function registerTokenRefresher(fn: (() => Promise<string | null>) | null): void {
+  tokenRefresher = fn;
+}
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -21,7 +26,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}, retried = false): Promise<T> {
   const token = getStoredToken();
   const headers = new Headers(options.headers || {});
   if (!headers.has('Content-Type') && options.body && typeof options.body === 'string') {
@@ -32,6 +37,18 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+
+  if (res.status === 401 && !retried && tokenRefresher) {
+    const freshToken = await tokenRefresher();
+    if (freshToken) {
+      setStoredToken(freshToken);
+      return request<T>(path, options, true);
+    }
+    setStoredToken(null);
+    window.location.assign('/login');
+    throw new ApiError('Your session expired. Please sign in again.', 401);
+  }
+
   if (res.status === 204) {
     return undefined as T;
   }
@@ -62,11 +79,18 @@ export const api = {
   put: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'PUT', body: body !== undefined ? JSON.stringify(body) : undefined }),
   del: <T = void>(path: string) => request<T>(path, { method: 'DELETE' }),
-  downloadBlob: async (path: string): Promise<Blob> => {
+  downloadBlob: async (path: string, retried = false): Promise<Blob> => {
     const token = getStoredToken();
     const res = await fetch(`${API_BASE}${path}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
+    if (res.status === 401 && !retried && tokenRefresher) {
+      const freshToken = await tokenRefresher();
+      if (freshToken) {
+        setStoredToken(freshToken);
+        return api.downloadBlob(path, true);
+      }
+    }
     if (!res.ok) {
       throw new ApiError(`Failed downloading file (HTTP ${res.status})`, res.status);
     }

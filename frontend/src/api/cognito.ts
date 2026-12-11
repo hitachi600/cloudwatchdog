@@ -98,6 +98,23 @@ export function cognitoConfirmPassword(
   });
 }
 
+export function cognitoGetValidIdToken(cfg: AuthConfig): Promise<string | null> {
+  if (cfg.auth_mode !== 'cognito' || !cfg.cognito_user_pool_id || !cfg.cognito_client_id) {
+    return Promise.resolve(null);
+  }
+  const current = getPool(cfg).getCurrentUser();
+  if (!current) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    current.getSession((err: Error | null, session: { isValid: () => boolean; getIdToken: () => { getJwtToken: () => string } } | null) => {
+      if (err || !session || !session.isValid()) {
+        resolve(null);
+        return;
+      }
+      resolve(session.getIdToken().getJwtToken());
+    });
+  });
+}
+
 export function cognitoSignOut(cfg: AuthConfig): void {
   if (cfg.auth_mode !== 'cognito' || !cfg.cognito_user_pool_id || !cfg.cognito_client_id) return;
   const current = getPool(cfg).getCurrentUser();

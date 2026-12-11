@@ -1,10 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { api, getStoredToken, setStoredToken } from '../api/client';
+import { api, getStoredToken, registerTokenRefresher, setStoredToken } from '../api/client';
 import {
   type AuthConfig,
   cognitoConfirmPassword,
   cognitoConfirmSignUp,
   cognitoForgotPassword,
+  cognitoGetValidIdToken,
   cognitoSignIn,
   cognitoSignOut,
   cognitoSignUp,
@@ -72,9 +73,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
-    loadConfig().finally(() => {
-      refreshProfile();
+    loadConfig().then((cfg) => {
+      registerTokenRefresher(() => cognitoGetValidIdToken(cfg));
+      return refreshProfile();
     });
+    return () => registerTokenRefresher(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -89,7 +89,11 @@ app.include_router(notifications.router)
 
 
 @lru_cache(maxsize=64)
-def _fetch_frontend_object(bucket: str, region: str, key: str) -> tuple[bytes, str] | None:
+def _fetch_cached_asset(bucket: str, region: str, key: str) -> tuple[bytes, str] | None:
+    return _fetch_s3_object(bucket, region, key)
+
+
+def _fetch_s3_object(bucket: str, region: str, key: str) -> tuple[bytes, str] | None:
     s3 = boto3.client("s3", region_name=region)
     try:
         obj = s3.get_object(Bucket=bucket, Key=key)
@@ -108,9 +112,12 @@ if settings.s3_frontend_bucket:
         if full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="Not Found")
         key = full_path.lstrip("/") or "index.html"
-        found = _fetch_frontend_object(settings.s3_frontend_bucket, settings.aws_region, key)
+        if key.startswith("assets/"):
+            found = _fetch_cached_asset(settings.s3_frontend_bucket, settings.aws_region, key)
+        else:
+            found = _fetch_s3_object(settings.s3_frontend_bucket, settings.aws_region, key)
         if found is None and "." not in key.split("/")[-1]:
-            found = _fetch_frontend_object(settings.s3_frontend_bucket, settings.aws_region, "index.html")
+            found = _fetch_s3_object(settings.s3_frontend_bucket, settings.aws_region, "index.html")
         if found is None:
             raise HTTPException(status_code=404, detail="Asset not found")
         body, content_type = found
