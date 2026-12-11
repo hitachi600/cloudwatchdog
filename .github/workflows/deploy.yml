@@ -1,0 +1,77 @@
+name: CloudWatchdog AWS Deploy (OIDC Manual Gate)
+
+on:
+  workflow_dispatch:
+    inputs:
+      env_slug:
+        description: Target environment (dev or prod)
+        required: true
+        default: dev
+        type: choice
+        options:
+          - dev
+          - prod
+      action:
+        description: Terraform action
+        required: true
+        default: plan
+        type: choice
+        options:
+          - plan
+          - apply
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env_slug }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Configure AWS Credentials via GitHub OIDC (No static keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN }}
+          aws-region: ap-south-1
+
+      - name: Build Lambda Bundle
+        run: bash scripts/build-lambdas.sh
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Terraform Init & Plan
+        working-directory: infrastructure/terraform
+        run: |
+          terraform init
+          terraform plan -var-file="environments/${{ inputs.env_slug }}.tfvars" -var="alert_budget_email=${{ secrets.ALERT_BUDGET_EMAIL }}" -out=tfplan
+
+      - name: Terraform Apply (only when explicitly selected)
+        if: inputs.action == 'apply'
+        working-directory: infrastructure/terraform
+        run: terraform apply -auto-approve tfplan
+
+      - name: Build & Sync Frontend to S3 + Invalidate CloudFront
+        if: inputs.action == 'apply'
+        working-directory: infrastructure/terraform
+        run: |
+          API_URL=$(terraform output -raw api_endpoint)
+          FE_BUCKET=$(terraform output -raw frontend_s3_bucket)
+          CF_ID=$(terraform output -raw cloudfront_distribution_id)
+          cd ../../frontend
+          npm install
+          VITE_API_BASE_URL="$API_URL" npm run build
+          aws s3 sync dist "s3://$FE_BUCKET" --delete
+          aws cloudfront create-invalidation --distribution-id "$CF_ID" --paths "/*"

@@ -1,0 +1,9 @@
+aws_region                = "ap-south-1"
+environment               = "Production"
+env_slug                  = "prod"
+owner                     = "ProjectOwner"
+alert_budget_email        = "owner@example.com"
+budget_limit_usd          = 30
+dynamodb_billing_mode     = "PROVISIONED"
+max_monitors_per_customer = 2
+max_pilot_customers       = 5
