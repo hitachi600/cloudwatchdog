@@ -2,6 +2,11 @@ variable "name_prefix" {
   type = string
 }
 
+variable "enable_cloudfront" {
+  type    = bool
+  default = false
+}
+
 resource "random_id" "suffix" {
   byte_length = 4
 }
@@ -65,6 +70,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "reports" {
 }
 
 resource "aws_cloudfront_origin_access_control" "frontend" {
+  count                             = var.enable_cloudfront ? 1 : 0
   name                              = "${var.name_prefix}-oac"
   origin_access_control_origin_type = "s3"
   signing_behavior                  = "always"
@@ -72,6 +78,7 @@ resource "aws_cloudfront_origin_access_control" "frontend" {
 }
 
 resource "aws_cloudfront_distribution" "frontend" {
+  count               = var.enable_cloudfront ? 1 : 0
   enabled             = true
   default_root_object = "index.html"
   price_class         = "PriceClass_200"
@@ -79,7 +86,7 @@ resource "aws_cloudfront_distribution" "frontend" {
   origin {
     domain_name              = aws_s3_bucket.frontend.bucket_regional_domain_name
     origin_id                = "s3-frontend"
-    origin_access_control_id = aws_cloudfront_origin_access_control.frontend.id
+    origin_access_control_id = aws_cloudfront_origin_access_control.frontend[0].id
   }
 
   default_cache_behavior {
@@ -116,6 +123,7 @@ resource "aws_cloudfront_distribution" "frontend" {
 }
 
 data "aws_iam_policy_document" "frontend_oac" {
+  count = var.enable_cloudfront ? 1 : 0
   statement {
     actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.frontend.arn}/*"]
@@ -126,18 +134,23 @@ data "aws_iam_policy_document" "frontend_oac" {
     condition {
       test     = "StringEquals"
       variable = "AWS:SourceArn"
-      values   = [aws_cloudfront_distribution.frontend.arn]
+      values   = [aws_cloudfront_distribution.frontend[0].arn]
     }
   }
 }
 
 resource "aws_s3_bucket_policy" "frontend" {
+  count  = var.enable_cloudfront ? 1 : 0
   bucket = aws_s3_bucket.frontend.id
-  policy = data.aws_iam_policy_document.frontend_oac.json
+  policy = data.aws_iam_policy_document.frontend_oac[0].json
 }
 
 output "frontend_bucket_name" {
   value = aws_s3_bucket.frontend.id
+}
+
+output "frontend_bucket_arn" {
+  value = aws_s3_bucket.frontend.arn
 }
 
 output "reports_bucket_name" {
@@ -149,9 +162,9 @@ output "reports_bucket_arn" {
 }
 
 output "cloudfront_domain_name" {
-  value = aws_cloudfront_distribution.frontend.domain_name
+  value = var.enable_cloudfront ? aws_cloudfront_distribution.frontend[0].domain_name : ""
 }
 
 output "cloudfront_distribution_id" {
-  value = aws_cloudfront_distribution.frontend.id
+  value = var.enable_cloudfront ? aws_cloudfront_distribution.frontend[0].id : ""
 }

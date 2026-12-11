@@ -56,6 +56,19 @@ resource "aws_apigatewayv2_route" "public_status" {
   target    = "integrations/${aws_apigatewayv2_integration.lambda.id}"
 }
 
+# SPA static frontend routes (used when CloudFront is disabled on unverified Free Accounts)
+resource "aws_apigatewayv2_route" "spa_root" {
+  api_id    = aws_apigatewayv2_api.http.id
+  route_key = "GET /"
+  target    = "integrations/${aws_apigatewayv2_integration.lambda.id}"
+}
+
+resource "aws_apigatewayv2_route" "spa_fallback" {
+  api_id    = aws_apigatewayv2_api.http.id
+  route_key = "GET /{proxy+}"
+  target    = "integrations/${aws_apigatewayv2_integration.lambda.id}"
+}
+
 # Protected routes guarded by Cognito JWT Authorizer
 resource "aws_apigatewayv2_route" "protected_proxy" {
   api_id             = aws_apigatewayv2_api.http.id

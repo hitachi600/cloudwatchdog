@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     dynamodb_table_name: str = "cloudwatchdog_main"
     dynamodb_endpoint_url: str | None = "http://localhost:8001"
     s3_reports_bucket: str = ""
+    s3_frontend_bucket: str = ""
     local_reports_dir: str = "./local_data/reports"
 
     cognito_user_pool_id: str = ""

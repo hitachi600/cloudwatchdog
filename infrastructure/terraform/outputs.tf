@@ -1,6 +1,6 @@
 output "frontend_url" {
-  description = "HTTPS CloudFront URL for the React frontend"
-  value       = "https://${module.frontend_hosting.cloudfront_domain_name}"
+  description = "HTTPS URL for the React frontend (CloudFront when enabled, otherwise HTTPS API Gateway SPA proxy)"
+  value       = var.enable_cloudfront ? "https://${module.frontend_hosting.cloudfront_domain_name}" : module.api.api_endpoint
 }
 
 output "api_endpoint" {

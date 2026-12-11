@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import logging
+import mimetypes
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from functools import lru_cache
 
-from fastapi import Depends, FastAPI, Request, Response
+import boto3
+from botocore.exceptions import ClientError
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
@@ -82,3 +86,33 @@ app.include_router(ssl.router)
 app.include_router(status_pages.router)
 app.include_router(reports.router)
 app.include_router(notifications.router)
+
+
+@lru_cache(maxsize=64)
+def _fetch_frontend_object(bucket: str, region: str, key: str) -> tuple[bytes, str] | None:
+    s3 = boto3.client("s3", region_name=region)
+    try:
+        obj = s3.get_object(Bucket=bucket, Key=key)
+        body = obj["Body"].read()
+        ctype = obj.get("ContentType") or mimetypes.guess_type(key)[0] or "application/octet-stream"
+        return body, ctype
+    except ClientError:
+        return None
+
+
+if settings.s3_frontend_bucket:
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def serve_spa(full_path: str) -> Response:
+        """Serve private S3 React SPA over HTTPS when CloudFront is disabled."""
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not Found")
+        key = full_path.lstrip("/") or "index.html"
+        found = _fetch_frontend_object(settings.s3_frontend_bucket, settings.aws_region, key)
+        if found is None and "." not in key.split("/")[-1]:
+            found = _fetch_frontend_object(settings.s3_frontend_bucket, settings.aws_region, "index.html")
+        if found is None:
+            raise HTTPException(status_code=404, detail="Asset not found")
+        body, content_type = found
+        cache = "public, max-age=31536000, immutable" if key.startswith("assets/") else "no-cache"
+        return Response(content=body, media_type=content_type, headers={"Cache-Control": cache})

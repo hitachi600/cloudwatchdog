@@ -7,3 +7,4 @@ budget_limit_usd          = 20
 dynamodb_billing_mode     = "PROVISIONED"
 max_monitors_per_customer = 2
 max_pilot_customers       = 5
+enable_cloudfront         = false

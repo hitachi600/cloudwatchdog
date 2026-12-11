@@ -4,6 +4,8 @@ variable "env_slug" { type = string }
 variable "lambda_bundle_path" { type = string }
 variable "dynamodb_table_name" { type = string }
 variable "dynamodb_table_arn" { type = string }
+variable "frontend_bucket_name" { type = string }
+variable "frontend_bucket_arn" { type = string }
 variable "reports_bucket_name" { type = string }
 variable "reports_bucket_arn" { type = string }
 variable "cognito_user_pool_id" { type = string }
@@ -58,9 +60,12 @@ data "aws_iam_policy_document" "lambda_least_privilege" {
   }
 
   statement {
-    sid       = "ReportsS3Access"
-    actions   = ["s3:PutObject", "s3:GetObject"]
-    resources = ["${var.reports_bucket_arn}/*"]
+    sid     = "ReportsAndFrontendS3Access"
+    actions = ["s3:PutObject", "s3:GetObject"]
+    resources = [
+      "${var.reports_bucket_arn}/*",
+      "${var.frontend_bucket_arn}/*"
+    ]
   }
 
   statement {
@@ -112,6 +117,7 @@ locals {
     MAIL_BACKEND              = "ses"
     REPORT_STORAGE            = "s3"
     DYNAMODB_TABLE_NAME       = var.dynamodb_table_name
+    S3_FRONTEND_BUCKET        = var.frontend_bucket_name
     S3_REPORTS_BUCKET         = var.reports_bucket_name
     COGNITO_USER_POOL_ID      = var.cognito_user_pool_id
     COGNITO_CLIENT_ID         = var.cognito_client_id

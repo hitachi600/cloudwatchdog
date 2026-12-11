@@ -62,3 +62,9 @@ variable "github_repo" {
   type        = string
   default     = ""
 }
+
+variable "enable_cloudfront" {
+  description = "Enable CloudFront OAC distribution (requires verified AWS CloudFront account; false serves SPA privately via HTTPS API Gateway)"
+  type        = bool
+  default     = false
+}
